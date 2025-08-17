@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consultation des Résultats</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Style de base pour la police et l'arrière-plan */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+        }
+        /* Style pour l'impression : ne montrer que la section des résultats */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #results-container, #results-container * {
+                visibility: visible;
+            }
+            #results-container {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+        /* Animation pour le spinner de chargement */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #ffffff;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Animation d'apparition */
+        .fade-in {
+            animation: fadeInAnimation 0.8s ease-in-out forwards;
+        }
+        @keyframes fadeInAnimation {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* Style pour le message d'erreur personnalisé */
+        #error-message {
+            display: none;
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 1rem;
+            border: 1px solid #f5c6cb;
+            border-radius: 0.5rem;
+            margin-top: 1.5rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-3xl mx-auto">
+        <!-- En-tête -->
+        <header class="flex flex-col sm:flex-row items-center justify-center text-white mb-8 fade-in">
+            <svg class="w-16 h-16 mb-4 sm:mb-0 sm:mr-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v11.494m-5.253-7.494h10.5M12 21.75a9.75 9.75 0 100-19.5 9.75 9.75 0 000 19.5z"></path></svg>
+            <div>
+                <h1 class="text-3xl font-bold text-center sm:text-left">Plateforme de Résultats</h1>
+                <p class="text-center sm:text-left text-blue-200">Consultez vos résultats d'examen en ligne</p>
+            </div>
+        </header>
+
+        <main class="bg-white/20 backdrop-blur-xl p-6 sm:p-8 rounded-2xl shadow-2xl text-white fade-in" style="animation-delay: 0.2s;">
+            
+            <!-- Conteneur du formulaire -->
+            <div id="form-container">
+                <h2 class="text-2xl font-semibold mb-6 text-center">Vérifiez votre résultat</h2>
+                <form id="result-form">
+                    <div class="mb-5">
+                        <label for="matricule" class="block mb-2 font-medium">Numéro Matricule</label>
+                        <input type="text" id="matricule" name="matricule" class="w-full px-4 py-3 bg-white/30 rounded-lg border border-transparent focus:outline-none focus:ring-2 focus:ring-white/50 placeholder-blue-200" placeholder="Ex: ICT-3" required>
+                    </div>
+                    <div class="mb-6">
+                        <label for="filiere" class="block mb-2 font-medium">Filière</label>
+                        <select id="filiere" name="filiere" class="w-full px-4 py-3 bg-white/30 rounded-lg border border-transparent focus:outline-none focus:ring-2 focus:ring-white/50" required>
+                            <option value="" disabled selected>-- Sélectionnez une filière --</option>
+                            <option value="santelicence1">Santé - Licence 1</option>
+                            <option value="techlicence1">Technologie - Licence 1</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-transform transform hover:scale-105 duration-300 shadow-lg">
+                        Vérifier
+                    </button>
+                </form>
+                <div id="error-message"></div>
+            </div>
+
+            <!-- Conteneur du spinner de chargement -->
+            <div id="loader-container" class="hidden flex-col items-center justify-center p-8">
+                <div class="loader mb-4"></div>
+                <p class="text-lg font-medium">Recherche en cours...</p>
+            </div>
+            
+            <!-- Conteneur des résultats -->
+            <div id="results-container" class="hidden bg-white text-gray-800 p-6 sm:p-8 rounded-lg shadow-inner">
+                <div class="text-center mb-6 border-b pb-4">
+                    <h2 class="text-2xl font-bold text-blue-700">Bulletin de Notes</h2>
+                    <p id="result-session-title" class="text-gray-600"></p>
+                </div>
+
+                <!-- Informations de l'étudiant -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 mb-8">
+                    <div><strong>Nom & Prénom(s):</strong> <span id="student-name"></span></div>
+                    <div><strong>Niveau:</strong> <span id="student-level"></span></div>
+                    <div><strong>Matricule:</strong> <span id="student-id"></span></div>
+                    <div><strong>Filière:</strong> <span id="student-filiere"></span></div>
+                    <div><strong>Mention:</strong> <span id="student-mention" class="font-bold"></span></div>
+                    <div><strong>Décision:</strong> <span id="student-status" class="font-bold text-lg px-3 py-1 rounded-full"></span></div>
+                </div>
+
+                <!-- Tableau des notes -->
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-full text-left">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="p-3 font-semibold">Matière</th>
+                                <th class="p-3 font-semibold text-center">Note / 20</th>
+                                <th class="p-3 font-semibold text-center">Coef.</th>
+                                <th class="p-3 font-semibold text-right">Points</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-table-body">
+                            <!-- Les lignes de résultats seront injectées ici par JavaScript -->
+                        </tbody>
+                        <tfoot class="font-bold bg-gray-100">
+                            <tr>
+                                <td class="p-3 text-right" colspan="3">Moyenne Générale</td>
+                                <td class="p-3 text-xl text-blue-700 text-right" id="final-average"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Boutons d'action -->
+                <div class="mt-8 flex flex-col sm:flex-row gap-4 justify-end no-print">
+                    <button id="new-search-btn" class="w-full sm:w-auto px-6 py-2 bg-gray-500 hover:bg-gray-600 text-white font-semibold rounded-lg transition duration-300">
+                        Nouvelle Recherche
+                    </button>
+                    <button id="download-btn" class="w-full sm:w-auto px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition duration-300">
+                        Télécharger / Imprimer
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Pied de page -->
+        <footer class="text-center text-white text-sm mt-8 opacity-70 fade-in" style="animation-delay: 0.4s;">
+            <p>&copy; 2024 Plateforme de Résultats. Tous droits réservés.</p>
+        </footer>
+    </div>
+
+<!-- Firebase SDK -->
+<script type="module">
+    // Importations Firebase
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    // --- CONFIGURATION FIREBASE ---
+    // IMPORTANT: Remplacez ceci par la configuration de VOTRE projet Firebase
+    
+    const firebaseConfig = {
+
+        apiKey: "AIzaSyCh-szhMpiEQpVoS4lP8mhTq39REMJikcQ",
+        
+        databaseURL: "https://isgi-ict-default-rtdb.europe-west1.firebasedatabase.app/",
+
+        authDomain: "isgi-ict.firebaseapp.com",
+
+        projectId: "isgi-ict",
+
+        storageBucket: "isgi-ict.firebasestorage.app",
+
+        messagingSenderId: "501441450934",
+
+        appId: "1:501441450934:web:d72bc909b185db831ee717",
+
+        measurementId: "G-GT6V8KC6JG"
+
+  };
+
+    // Initialisation de Firebase
+    const app = initializeApp(firebaseConfig);
+    const database = getDatabase(app);
+
+    // --- SÉLECTION DES ÉLÉMENTS DU DOM ---
+    const formContainer = document.getElementById('form-container');
+    const loaderContainer = document.getElementById('loader-container');
+    const resultsContainer = document.getElementById('results-container');
+    const resultForm = document.getElementById('result-form');
+    const errorMessageDiv = document.getElementById('error-message');
+
+    const newSearchBtn = document.getElementById('new-search-btn');
+    const downloadBtn = document.getElementById('download-btn');
+
+    // --- FONCTIONS ---
+
+    /**
+     * Affiche un message d'erreur personnalisé.
+     * @param {string} message - Le message à afficher.
+     */
+    function showErrorMessage(message) {
+        errorMessageDiv.textContent = message;
+        errorMessageDiv.style.display = 'block';
+    }
+
+    /**
+     * Cache le message d'erreur.
+     */
+    function hideErrorMessage() {
+        errorMessageDiv.style.display = 'none';
+    }
+
+    /**
+     * Affiche les résultats de l'étudiant à l'écran.
+     * @param {object} data - Les données complètes de l'étudiant.
+     */
+    function displayResults(data) {
+        // Remplir les informations personnelles
+        document.getElementById('student-name').textContent = `${data.nom} ${data.prenom}`;
+        document.getElementById('student-level').textContent = data.niveau;
+        document.getElementById('student-id').textContent = data.matricule;
+        document.getElementById('student-filiere').textContent = data.filliere;
+        document.getElementById('student-mention').textContent = data.mention;
+        document.getElementById('result-session-title').textContent = `Session: ${data.session}`;
+
+        // Gérer le style de la décision (Admis / Ajourné)
+        const statusEl = document.getElementById('student-status');
+        statusEl.textContent = data.decision;
+        if (data.decision.toLowerCase().includes('admis')) {
+            statusEl.className = 'font-bold text-lg px-3 py-1 rounded-full bg-green-100 text-green-700';
+        } else {
+            statusEl.className = 'font-bold text-lg px-3 py-1 rounded-full bg-red-100 text-red-700';
+        }
+
+        // Vider le tableau précédent et calculer la moyenne
+        const tableBody = document.getElementById('results-table-body');
+        tableBody.innerHTML = '';
+        let totalPoints = 0;
+        let totalCoef = 0;
+
+        if (data.notes && Array.isArray(data.notes)) {
+            data.notes.forEach(item => {
+                const points = (item.note * item.coef).toFixed(2);
+                totalPoints += parseFloat(points);
+                totalCoef += item.coef;
+                const row = `
+                    <tr class="border-b">
+                        <td class="p-3">${item.matiere}</td>
+                        <td class="p-3 text-center">${item.note}</td>
+                        <td class="p-3 text-center">${item.coef}</td>
+                        <td class="p-3 text-right">${points}</td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        // Calculer et afficher la moyenne générale
+        const average = totalCoef > 0 ? (totalPoints / totalCoef).toFixed(2) : "N/A";
+        document.getElementById('final-average').textContent = average;
+
+        // Afficher la section des résultats
+        loaderContainer.classList.add('hidden');
+        resultsContainer.classList.remove('hidden');
+        resultsContainer.classList.add('fade-in');
+    }
+    
+    /**
+     * Gère la soumission du formulaire.
+     * @param {Event} event - L'événement de soumission.
+     */
+    async function handleFormSubmit(event) {
+        event.preventDefault(); // Empêche le rechargement de la page
+        hideErrorMessage();
+        
+        const matricule = document.getElementById('matricule').value.trim();
+        const filiere = document.getElementById('filiere').value;
+
+        if (!matricule || !filiere) {
+            showErrorMessage("Veuillez remplir tous les champs.");
+            return;
+        }
+
+        // Cacher le formulaire et afficher le loader
+        formContainer.classList.add('hidden');
+        loaderContainer.classList.remove('hidden');
+        loaderContainer.classList.add('flex');
+
+        try {
+            // Construire le chemin vers le noeud de l'étudiant dans Firebase
+            const studentRef = ref(database, `${filiere}/${matricule}`);
+            const snapshot = await get(studentRef);
+
+            if (snapshot.exists()) {
+                const studentData = snapshot.val();
+                displayResults(studentData);
+            } else {
+                showErrorMessage("Matricule non trouvé pour cette filière. Veuillez vérifier les informations saisies.");
+                resetToForm();
+            }
+        } catch (error) {
+            console.error("Erreur lors de la récupération des données Firebase:", error);
+            showErrorMessage("Une erreur s'est produite lors de la connexion à la base de données.");
+            resetToForm();
+        } finally {
+             // S'assurer que le loader est bien caché même en cas d'erreur
+            loaderContainer.classList.add('hidden');
+            loaderContainer.classList.remove('flex');
+        }
+    }
+
+    /**
+     * Réinitialise l'interface pour afficher le formulaire de recherche.
+     */
+    function resetToForm() {
+        resultsContainer.classList.add('hidden');
+        formContainer.classList.remove('hidden');
+        resultForm.reset(); // Vide les champs du formulaire
+    }
+
+    // --- ÉCOUTEURS D'ÉVÉNEMENTS ---
+
+    // Soumission du formulaire
+    resultForm.addEventListener('submit', handleFormSubmit);
+
+    // Bouton "Nouvelle Recherche"
+    newSearchBtn.addEventListener('click', resetToForm);
+
+    // Bouton "Télécharger / Imprimer"
+    downloadBtn.addEventListener('click', () => {
+        window.print(); // Ouvre la boîte de dialogue d'impression du navigateur
+    });
+
+</script>
+
+</body>
+</html>
